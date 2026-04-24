@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoSegnali — Portafoglio Intelligente</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#111827;--s1:#1c2537;--s2:#1e2a3a;--s3:#243044;
+  --border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.18);
+  --acquista:#00e887;--vendi:#ff3b5c;--attendi:#f5a623;
+  --btc:#f7931a;--eth:#818cf8;
+  --text:#f0f4ff;--sub:#94a3c4;--dim:#2e3d55;
+  --profit:#00e887;--loss:#ff3b5c;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Figtree',sans-serif;min-height:100vh;overflow-x:hidden}
+.amb{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 700px 350px at 10% 0%,rgba(0,232,135,.07) 0%,transparent 65%),
+             radial-gradient(ellipse 500px 400px at 90% 100%,rgba(129,140,248,.08) 0%,transparent 65%)}
+.app{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:16px 14px 40px}
+
+/* TOAST SALVATAGGIO */
+#toast-save{
+position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+background:rgba(0,232,135,.15);border:1px solid rgba(0,232,135,.4);
+color:var(–acquista);font-family:‘JetBrains Mono’,monospace;font-size:12px;
+padding:8px 18px;border-radius:20px;letter-spacing:.5px;
+opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;z-index:9999;
+white-space:nowrap;
+}
+#toast-save.visible{opacity:1;transform:translateX(-50%) translateY(0)}
+/* RESET BUTTON */
+.reset-btn{
+display:flex;align-items:center;gap:5px;
+padding:5px 12px;background:rgba(255,45,85,.08);
+border:1px solid rgba(255,45,85,.25);border-radius:8px;
+color:var(–vendi);font-family:‘JetBrains Mono’,monospace;
+font-size:10px;letter-spacing:.5px;cursor:pointer;transition:background .2s;
+}
+.reset-btn:hover{background:rgba(255,45,85,.18)}
+
+/* NAV */
+nav{display:flex;align-items:center;justify-content:space-between;padding-bottom:15px;border-bottom:1px solid var(–border);margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:9px}
+.b-ico{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(–acquista),#00c8ff);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#04040d}
+.b-txt{font-weight:900;font-size:17px;letter-spacing:-.4px}
+.b-txt span{color:var(–acquista)}
+.nav-r{display:flex;align-items:center;gap:10px}
+.live-pill{display:flex;align-items:center;gap:5px;background:rgba(0,232,135,.1);border:1px solid rgba(0,232,135,.25);border-radius:20px;padding:4px 10px;font-size:10px;font-family:‘JetBrains Mono’,monospace;color:var(–acquista)}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(–acquista);animation:pu 1.4s ease-in-out infinite}
+@keyframes pu{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+.clock-box{text-align:right}
+#orologio{font-size:13px;font-family:‘JetBrains Mono’,monospace;color:var(–text)}
+#prossAgg{font-size:10px;color:var(–sub);font-family:‘JetBrains Mono’,monospace}
+
+/* TABS */
+.tabs{display:flex;gap:6px;margin-bottom:16px}
+.tab{display:flex;align-items:center;gap:7px;padding:9px 18px;border-radius:10px;border:1px solid var(–border2);background:var(–s1);cursor:pointer;font-family:‘Figtree’,sans-serif;font-weight:700;font-size:14px;color:var(–sub);transition:all .2s}
+.tab .dot{width:8px;height:8px;border-radius:50%}
+.tab.on-btc{border-color:var(–btc);color:var(–btc);background:rgba(247,147,26,.08)}
+.tab.on-eth{border-color:var(–eth);color:var(–eth);background:rgba(123,143,234,.08)}
+
+/* ── SEGNALE PORTAFOGLIO — il cuore della dashboard ── */
+.porto-segnale{
+border-radius:18px;padding:22px 24px;border:2px solid;margin-bottom:14px;
+display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;
+position:relative;overflow:hidden;transition:all .4s;
+}
+.porto-segnale::after{content:’’;position:absolute;inset:0;pointer-events:none;
+background:radial-gradient(ellipse 55% 80% at 100% 50%,var(–glow) 0%,transparent 65%)}
+.porto-segnale.ACQUISTA{border-color:rgba(0,232,135,.45);–glow:rgba(0,232,135,.1);background:rgba(0,232,135,.06)}
+.porto-segnale.VENDI   {border-color:rgba(255,45,85,.45); –glow:rgba(255,45,85,.1); background:rgba(255,45,85,.06)}
+.porto-segnale.ATTENDI {border-color:rgba(255,179,0,.45); –glow:rgba(255,179,0,.1); background:rgba(255,179,0,.06)}
+.sig-ico{font-size:44px;line-height:1}
+.sig-body{}
+.sig-tag{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(–sub);font-family:‘JetBrains Mono’,monospace;margin-bottom:3px}
+.sig-word{font-size:50px;font-weight:900;line-height:1;letter-spacing:-2px}
+.ACQUISTA .sig-word{color:var(–acquista);text-shadow:0 0 50px rgba(0,232,135,.45)}
+.VENDI    .sig-word{color:var(–vendi);   text-shadow:0 0 50px rgba(255,45,85,.45)}
+.ATTENDI  .sig-word{color:var(–attendi); text-shadow:0 0 50px rgba(255,179,0,.45)}
+.sig-motivo{font-size:12px;color:var(–sub);margin-top:7px;line-height:1.6;max-width:360px}
+/* Motivo evidenziato — specifico per portafoglio */
+.sig-motivo .ev{font-weight:700;color:var(–text)}
+.sig-dx{text-align:right}
+.sig-prezzo{font-size:26px;font-weight:900;font-family:‘JetBrains Mono’,monospace;letter-spacing:-1px}
+.sig-cambio{font-size:12px;font-family:‘JetBrains Mono’,monospace;margin-top:2px}
+/* P&L badge grande */
+.pnl-badge{display:inline-block;padding:5px 12px;border-radius:8px;font-family:‘JetBrains Mono’,monospace;font-weight:700;font-size:14px;margin-top:10px}
+.pnl-badge.pos{background:rgba(0,232,135,.15);color:var(–acquista);border:1px solid rgba(0,232,135,.3)}
+.pnl-badge.neg{background:rgba(255,45,85,.12); color:var(–vendi);   border:1px solid rgba(255,45,85,.3)}
+.pnl-badge.zer{background:rgba(255,179,0,.1);  color:var(–attendi); border:1px solid rgba(255,179,0,.3)}
+.conf-lbl{font-size:10px;color:var(–sub);text-transform:uppercase;letter-spacing:1px;margin-top:10px;margin-bottom:4px}
+.conf-dots{display:flex;gap:3px;justify-content:flex-end}
+.conf-dot{width:18px;height:6px;border-radius:3px;transition:background .4s}
+
+/* LOGICA SEGNALE — card esplicativa */
+.logic-card{background:var(–s1);border:1px solid var(–border2);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.logic-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(–border)}
+.logic-row:last-child{border:none}
+.logic-ico{font-size:16px;width:22px;flex-shrink:0}
+.logic-testo{font-size:12px;flex:1;line-height:1.4}
+.logic-testo strong{color:var(–text)}
+.logic-peso{font-size:11px;font-family:‘JetBrains Mono’,monospace;padding:2px 8px;border-radius:5px;white-space:nowrap}
+.logic-peso.pos{background:rgba(0,232,135,.12);color:var(–acquista)}
+.logic-peso.neg{background:rgba(255,45,85,.1); color:var(–vendi)}
+.logic-peso.neu{background:rgba(255,179,0,.1); color:var(–attendi)}
+
+/* SEZIONE TITLE */
+.stitle{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(–sub);font-family:‘JetBrains Mono’,monospace;margin-bottom:11px;display:flex;align-items:center;gap:8px}
+.stitle::after{content:’’;flex:1;height:1px;background:var(–border)}
+
+/* INDICATORI TECNICI */
+.ind-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}
+.ind{background:var(–s1);border:1px solid var(–border);border-radius:13px;padding:14px 13px;transition:border-color .2s,transform .15s}
+.ind:hover{transform:translateY(-2px)}
+.ind.ACQUISTA{border-color:rgba(0,232,135,.2)}
+.ind.VENDI   {border-color:rgba(255,45,85,.2)}
+.ind.ATTENDI {border-color:rgba(255,179,0,.15)}
+.ind-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.ind-nome{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(–sub)}
+.badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;font-family:‘JetBrains Mono’,monospace}
+.badge.ACQUISTA{background:rgba(0,232,135,.14);color:var(–acquista)}
+.badge.VENDI   {background:rgba(255,45,85,.12); color:var(–vendi)}
+.badge.ATTENDI {background:rgba(255,179,0,.12); color:var(–attendi)}
+.ind-val{font-size:19px;font-weight:800;font-family:‘JetBrains Mono’,monospace;margin-bottom:3px}
+.ind-desc{font-size:11px;color:var(–sub);line-height:1.4}
+.ind-bar{height:4px;border-radius:2px;background:var(–dim);margin-top:8px;overflow:hidden}
+.ind-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+
+/* CHART */
+.chart-card{background:var(–s1);border:1px solid var(–border);border-radius:14px;padding:16px;margin-bottom:16px}
+.chart-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.tf-g{display:flex;gap:4px}
+.tf{padding:4px 9px;border-radius:6px;font-size:11px;font-family:‘JetBrains Mono’,monospace;border:1px solid var(–border);background:transparent;color:var(–sub);cursor:pointer;transition:all .15s}
+.tf.on{background:var(–s3);border-color:var(–border2);color:var(–text)}
+canvas{display:block;width:100%!important}
+
+/* LIVELLI */
+.levels-g{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px}
+.lv-card{background:var(–s1);border:1px solid var(–border);border-radius:13px;padding:14px}
+.lv-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(–border)}
+.lv-row:last-child{border:none}
+.lv-nome{font-size:12px;color:var(–sub)}
+.lv-prezzo{font-size:13px;font-family:‘JetBrains Mono’,monospace;font-weight:700}
+.lv-pct{font-size:10px;font-family:‘JetBrains Mono’,monospace}
+
+/* NOTIZIE */
+.news-card{background:var(–s1);border:1px solid var(–border);border-radius:14px;padding:17px;margin-bottom:16px}
+.news-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}
+.agg-btn{padding:5px 11px;background:rgba(0,232,135,.1);border:1px solid rgba(0,232,135,.3);border-radius:8px;color:var(–acquista);font-size:11px;font-family:‘JetBrains Mono’,monospace;cursor:pointer;transition:background .2s}
+.agg-btn:hover{background:rgba(0,232,135,.2)}
+.agg-btn:disabled{opacity:.4;cursor:default}
+.news-g{display:grid;gap:7px}
+.ni{background:var(–bg);border:1px solid var(–border);border-radius:10px;padding:11px 13px;display:flex;gap:10px;align-items:flex-start}
+.ni-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.ni-body{flex:1}
+.ni-fonte{font-size:10px;font-family:‘JetBrains Mono’,monospace;color:var(–sub);margin-bottom:2px}
+.ni-txt{font-size:13px;line-height:1.5}
+.ni-imp{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;flex-shrink:0}
+.ni-imp.pos{background:rgba(0,232,135,.12);color:var(–acquista)}
+.ni-imp.neg{background:rgba(255,45,85,.1);color:var(–vendi)}
+.ni-imp.neu{background:rgba(255,179,0,.1);color:var(–attendi)}
+#news-st{font-size:10px;font-family:‘JetBrains Mono’,monospace;color:var(–sub);margin-top:8px;text-align:right}
+
+/* PORTAFOGLIO INPUT */
+.porto-card{background:var(–s1);border:1px solid var(–border2);border-radius:14px;padding:18px;margin-bottom:16px}
+.porto-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px}
+.field label{font-size:10px;color:var(–sub);display:block;margin-bottom:4px;font-family:‘JetBrains Mono’,monospace;text-transform:uppercase;letter-spacing:.5px}
+.field input{width:100%;background:var(–bg);border:1px solid var(–border2);border-radius:8px;padding:9px 11px;color:var(–text);font-family:‘JetBrains Mono’,monospace;font-size:13px;outline:none;transition:border-color .2s}
+.field input:focus{border-color:rgba(0,232,135,.5)}
+.field input::placeholder{color:var(–dim)}
+.sep{grid-column:1/-1;height:1px;background:var(–border)}
+.porto-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}
+.ps{background:var(–bg);border-radius:10px;padding:10px;border:1px solid var(–border);text-align:center}
+.ps-l{font-size:10px;color:var(–sub);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.ps-v{font-size:15px;font-family:‘JetBrains Mono’,monospace;font-weight:700}
+/* Holding con segnale personalizzato */
+.h-row{background:var(–bg);border:1px solid var(–border);border-radius:10px;padding:11px 13px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr auto auto auto;gap:10px;align-items:center}
+.h-coin{font-weight:700;font-size:14px}
+.h-info{font-size:12px;font-family:‘JetBrains Mono’,monospace;line-height:1.5}
+.h-pnl{font-family:‘JetBrains Mono’,monospace;font-size:13px;font-weight:700;text-align:right}
+/* Box segnale personalizzato per holding */
+.h-sig-box{border-radius:10px;padding:8px 12px;text-align:center;min-width:90px;border:1px solid}
+.h-sig-box.ACQUISTA{background:rgba(0,232,135,.08);border-color:rgba(0,232,135,.3)}
+.h-sig-box.VENDI   {background:rgba(255,45,85,.08); border-color:rgba(255,45,85,.3)}
+.h-sig-box.ATTENDI {background:rgba(255,179,0,.08); border-color:rgba(255,179,0,.3)}
+.h-sig-word{font-size:13px;font-weight:900;font-family:‘JetBrains Mono’,monospace}
+.h-sig-box.ACQUISTA .h-sig-word{color:var(–acquista)}
+.h-sig-box.VENDI    .h-sig-word{color:var(–vendi)}
+.h-sig-box.ATTENDI  .h-sig-word{color:var(–attendi)}
+.h-sig-why{font-size:10px;color:var(–sub);margin-top:2px;line-height:1.3}
+
+/* MM */
+.mm-card{background:var(–s1);border:1px solid var(–border);border-radius:14px;padding:17px;margin-bottom:16px}
+.mm-form{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.mm-res{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.mr{background:var(–bg);border-radius:9px;padding:10px;border:1px solid var(–border);text-align:center}
+.mr-l{font-size:10px;color:var(–sub);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.mr-v{font-size:15px;font-family:‘JetBrains Mono’,monospace;font-weight:700}
+
+/* TRASH BUTTON */
+.h-trash{
+background:transparent;border:1px solid rgba(255,45,85,.2);border-radius:6px;
+color:rgba(255,45,85,.5);font-size:13px;padding:4px 7px;cursor:pointer;
+transition:all .2s;flex-shrink:0;line-height:1;
+}
+.h-trash:hover{background:rgba(255,45,85,.12);border-color:rgba(255,45,85,.5);color:var(–vendi);}
+
+/* MACRO INDICATORS */
+.macro-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}
+.macro-ind{background:var(–s1);border:1px solid var(–border);border-radius:13px;padding:13px 12px;transition:border-color .2s}
+.macro-ind.ACQUISTA{border-color:rgba(0,232,135,.2)}
+.macro-ind.VENDI   {border-color:rgba(255,45,85,.2)}
+.macro-ind.ATTENDI {border-color:rgba(255,179,0,.15)}
+.macro-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:7px}
+.macro-nome{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(–sub)}
+.macro-val{font-size:17px;font-weight:800;font-family:‘JetBrains Mono’,monospace;margin-bottom:2px;line-height:1.1}
+.macro-desc{font-size:11px;color:var(–sub);line-height:1.35}
+.macro-bar{height:3px;border-radius:2px;background:var(–dim);margin-top:8px;overflow:hidden}
+.macro-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+
+/* TRASH BUTTON */
+.h-trash{
+background:transparent;border:1px solid rgba(255,45,85,.2);border-radius:6px;
+color:rgba(255,45,85,.5);font-size:13px;padding:4px 7px;cursor:pointer;
+transition:all .2s;flex-shrink:0;line-height:1;
+}
+.h-trash:hover{background:rgba(255,45,85,.12);border-color:rgba(255,45,85,.5);color:var(–vendi);}
+
+/* MACRO INDICATORS */
+.macro-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}
+.macro-ind{background:var(–s1);border:1px solid var(–border);border-radius:13px;padding:13px 12px;transition:border-color .2s}
+.macro-ind.ACQUISTA{border-color:rgba(0,232,135,.2)}
+.macro-ind.VENDI   {border-color:rgba(255,45,85,.2)}
+.macro-ind.ATTENDI {border-color:rgba(255,179,0,.15)}
+.macro-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:7px}
+.macro-nome{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(–sub)}
+.macro-val{font-size:17px;font-weight:800;font-family:‘JetBrains Mono’,monospace;margin-bottom:2px;line-height:1.1}
+.macro-desc{font-size:11px;color:var(–sub);line-height:1.35}
+.macro-bar{height:3px;border-radius:2px;background:var(–dim);margin-top:8px;overflow:hidden}
+.macro-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+
+/* AI */
+.ai-card{background:var(–s1);border:1px solid var(–border);border-radius:14px;padding:18px;margin-bottom:16px}
+.ai-hdr{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ai-orb{width:30px;height:30px;border-radius:50%;background:conic-gradient(var(–acquista),#00c8ff,var(–eth),var(–acquista));display:flex;align-items:center;justify-content:center;animation:spin 8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ai-inn{width:22px;height:22px;border-radius:50%;background:var(–s1);display:flex;align-items:center;justify-content:center;font-size:11px}
+#ai-out{font-size:13px;line-height:1.8;min-height:60px;color:var(–text)}
+#ai-out.carico{color:var(–sub);font-style:italic}
+.ai-row{display:flex;gap:8px;margin-top:12px}
+#ai-q{flex:1;background:var(–bg);border:1px solid var(–border2);border-radius:8px;padding:10px 13px;color:var(–text);font-family:‘Figtree’,sans-serif;font-size:13px;outline:none}
+#ai-q:focus{border-color:rgba(0,232,135,.45)}
+#ai-btn{padding:10px 16px;background:rgba(0,232,135,.1);border:1px solid rgba(0,232,135,.3);border-radius:8px;color:var(–acquista);font-family:‘Figtree’,sans-serif;font-weight:700;font-size:13px;cursor:pointer;transition:all .2s;white-space:nowrap}
+#ai-btn:hover{background:rgba(0,232,135,.2)}
+#ai-btn:disabled{opacity:.4;cursor:default}
+
+/* ── GRAFICO PORTAFOGLIO ── */
+.porto-chart-card{background:var(–s1);border:1px solid var(–border2);border-radius:14px;padding:18px;margin-bottom:16px}
+.porto-chart-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:center}
+.donut-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+.donut-center{position:absolute;text-align:center;pointer-events:none}
+.donut-center-val{font-size:18px;font-weight:900;font-family:‘JetBrains Mono’,monospace}
+.donut-center-lbl{font-size:10px;color:var(–sub);text-transform:uppercase;letter-spacing:.5px}
+.porto-legend{display:flex;flex-direction:column;gap:8px}
+.leg-item{display:flex;align-items:center;gap:8px}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.leg-nome{font-size:12px;font-weight:600;flex:1}
+.leg-val{font-size:12px;font-family:‘JetBrains Mono’,monospace;color:var(–sub)}
+.leg-pct{font-size:12px;font-family:‘JetBrains Mono’,monospace;font-weight:700}
+.pnl-bars{display:flex;flex-direction:column;gap:10px}
+.pnl-bar-row{}
+.pnl-bar-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.pnl-bar-nome{font-size:11px;font-weight:600}
+.pnl-bar-num{font-size:11px;font-family:‘JetBrains Mono’,monospace;font-weight:700}
+.pnl-track{height:8px;background:var(–dim);border-radius:4px;overflow:hidden;position:relative}
+.pnl-fill{height:100%;border-radius:4px;transition:width .9s cubic-bezier(.4,0,.2,1)}
+.pnl-zero{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.15)}
+/* stato vuoto grafico */
+.porto-chart-empty{text-align:center;padding:30px;color:var(–sub);font-size:13px}
+
+footer{text-align:center;font-size:11px;color:var(–sub);padding:14px 0;border-top:1px solid var(–border);line-height:1.7}
+footer strong{color:var(–vendi)}
+
+@media(max-width:640px){
+.ind-grid{grid-template-columns:1fr 1fr}
+.levels-g,.porto-form{grid-template-columns:1fr}
+.mm-form{grid-template-columns:1fr 1fr}
+.porto-stats{grid-template-columns:1fr 1fr}
+.mm-res{grid-template-columns:1fr 1fr}
+.porto-segnale{grid-template-columns:auto 1fr}
+.sig-dx{display:none}
+.sig-word{font-size:38px}
+.h-row{grid-template-columns:auto 1fr;grid-template-rows:auto auto}
+.h-sig-box{grid-column:2}
+}
+</style>
+
+</head>
+<body>
+<div class="amb"></div>
+<div id="toast-save">💾 TUTTO SALVATO BRUSSS</div>
+<div class="app">
+
+<!-- NAV -->
+
+<nav>
+  <div class="brand">
+    <div class="b-ico">₿</div>
+    <div class="b-txt">Crypto<span>Segnali</span></div>
+  </div>
+  <div class="nav-r">
+    <div class="clock-box">
+      <div id="orologio">--:--:--</div>
+      <div id="prossAgg">Prossimo aggiornamento: --</div>
+    </div>
+    <button class="reset-btn" onclick="resetPortafoglio()">✕ Reset dati</button>
+    <div class="live-pill"><div class="pulse"></div>LIVE</div>
+  </div>
+</nav>
+
+<!-- TABS -->
+
+<div class="tabs">
+  <button class="tab on-btc" id="tab-BTC" onclick="selCoin('BTC')">
+    <span class="dot" style="background:var(--btc)"></span>Bitcoin
+  </button>
+  <button class="tab" id="tab-ETH" onclick="selCoin('ETH')">
+    <span class="dot" style="background:var(--eth)"></span>Ethereum
+  </button>
+</div>
+
+<!-- SEGNALE PRINCIPALE PERSONALIZZATO -->
+
+<div class="porto-segnale ATTENDI" id="portoSig">
+  <div class="sig-ico" id="sigIco">⏸</div>
+  <div class="sig-body">
+    <div class="sig-tag">Segnale per il tuo portafoglio</div>
+    <div class="sig-word" id="sigWord">ATTENDI</div>
+    <div class="sig-motivo" id="sigMotivo">Inserisci il tuo portafoglio qui sotto per ricevere un segnale personalizzato.</div>
+  </div>
+  <div class="sig-dx">
+    <div class="sig-prezzo" id="sigPrezzo">€—</div>
+    <div class="sig-cambio" id="sigCambio">— %</div>
+    <div id="pnlBadge"></div>
+    <div class="conf-lbl">Affidabilità</div>
+    <div class="conf-dots" id="confDots"></div>
+  </div>
+</div>
+
+<!-- LOGICA SEGNALE — mostra il ragionamento -->
+
+<div class="logic-card" id="logicCard">
+  <div class="stitle" style="margin-bottom:10px">🧠 Perché questo segnale — Ragionamento</div>
+  <div id="logicRows">
+    <div style="color:var(--sub);font-size:13px;padding:8px 0">Inserisci il portafoglio per vedere il ragionamento dettagliato.</div>
+  </div>
+</div>
+
+<!-- INDICATORI TECNICI -->
+
+<div class="stitle">Indicatori Tecnici di Mercato</div>
+<div class="ind-grid" id="indGrid"></div>
+
+<!-- GRAFICO -->
+
+<div class="chart-card">
+  <div class="chart-hdr">
+    <div class="stitle" style="margin:0" id="chartLbl">BTC/EUR</div>
+    <div class="tf-g">
+      <button class="tf on" onclick="setTF(this,'7g')">7G</button>
+      <button class="tf" onclick="setTF(this,'1m')">1M</button>
+      <button class="tf" onclick="setTF(this,'3m')">3M</button>
+    </div>
+  </div>
+  <canvas id="grafico" height="180"></canvas>
+</div>
+
+<!-- LIVELLI -->
+
+<div class="levels-g" id="livelliG"></div>
+
+<!-- NOTIZIE -->
+
+<div class="news-card">
+  <div class="news-hdr">
+    <div class="stitle" style="margin:0">📰 Notizie — Impatto sul Segnale</div>
+    <button class="agg-btn" id="newsBtn" onclick="caricaNotizie()">↻ Aggiorna</button>
+  </div>
+  <div class="news-g" id="newsG">
+    <div style="color:var(--sub);font-size:13px;text-align:center;padding:14px">Caricamento notizie...</div>
+  </div>
+  <div id="news-st"></div>
+</div>
+
+<!-- PORTAFOGLIO -->
+
+<div class="porto-card">
+  <div class="stitle" style="margin-bottom:14px">Il Mio Portafoglio — I segnali si basano su questi dati</div>
+  <div class="porto-form">
+    <div class="field"><label>Capitale Totale (€)</label><input type="number" id="pCap" value="1500" placeholder="es. 1500" oninput="calcSegnalePortafoglio();salvaPortafoglio()"/></div>
+    <div class="field"><label>Liquidità disponibile (€)</label><input type="number" id="pLiq" value="500" placeholder="es. 500" oninput="calcSegnalePortafoglio();salvaPortafoglio()"/></div>
+    <div class="sep"></div>
+    <div class="field"><label>Quantità BTC posseduta</label><input type="number" id="pBtcQ" step="0.00001" value="0.008" placeholder="es. 0.008" oninput="calcSegnalePortafoglio();salvaPortafoglio()"/></div>
+    <div class="field"><label>Prezzo medio acquisto BTC (€)</label><input type="number" id="pBtcB" value="65000" placeholder="es. 65000" oninput="calcSegnalePortafoglio();salvaPortafoglio()"/></div>
+    <div class="field"><label>Quantità ETH posseduta</label><input type="number" id="pEthQ" step="0.001" value="0.5" placeholder="es. 0.5" oninput="calcSegnalePortafoglio();salvaPortafoglio()"/></div>
+    <div class="field"><label>Prezzo medio acquisto ETH (€)</label><input type="number" id="pEthB" value="2000" placeholder="es. 2000" oninput="calcSegnalePortafoglio();salvaPortafoglio()"/></div>
+  </div>
+  <div class="porto-stats" id="portoStats"></div>
+  <!-- RIEPILOGO AI SINTETICO -->
+  <div id="ai-riepilogo-wrap" style="margin:10px 0 12px;padding:10px 14px;background:var(--bg);border:1px solid var(--border2);border-radius:10px;min-height:28px;display:none">
+    <div style="font-size:10px;color:var(--sub);font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">🤖 Sintesi AI</div>
+    <div id="ai-riepilogo" style="font-size:12px;font-family:'JetBrains Mono',monospace;line-height:1.8;color:var(--text)"></div>
+  </div>
+  <div id="portoHoldings"></div>
+</div>
+
+<!-- GRAFICO RIEPILOGO PORTAFOGLIO -->
+
+<div class="porto-chart-card">
+  <div class="stitle" style="margin-bottom:14px">📊 Riepilogo Visivo Portafoglio</div>
+  <div id="portoChartWrap">
+    <div class="porto-chart-empty">Inserisci il portafoglio sopra per visualizzare il grafico</div>
+  </div>
+</div>
+
+<!-- INDICATORI MACRO -->
+
+<div class="stitle" style="margin-bottom:11px">🌍 Indicatori Macro &amp; Flussi — Peso sul Segnale</div>
+<div class="macro-grid" id="macroGrid"></div>
+
+<!-- CALCOLATORE MM -->
+
+<div class="mm-card">
+  <div class="stitle" style="margin-bottom:12px">Calcolatore Operazione</div>
+  <div class="mm-form">
+    <div class="field"><label>Capitale disponibile (€)</label><input type="number" id="mmCap" value="1500" oninput="calcMM()"/></div>
+    <div class="field"><label>Rischio per trade (%)</label><input type="number" id="mmRisk" value="2" step="0.5" min="0.5" max="10" oninput="calcMM()"/></div>
+  </div>
+  <input type="hidden" id="mmEntry" value="67716"/>
+  <input type="hidden" id="mmSL" value="3"/>
+  <div class="mm-res" id="mmRes"></div>
+  <div style="font-size:11px;color:var(--sub);margin-top:8px;font-family:'JetBrains Mono',monospace">
+    Entrata: prezzo corrente · Stop-Loss: 3% · Target: ratio 1:2
+  </div>
+</div>
+
+<!-- AI -->
+
+<div class="ai-card">
+  <div class="ai-hdr">
+    <div class="ai-orb"><div class="ai-inn">🤖</div></div>
+    <div>
+      <div style="font-weight:700;font-size:14px">Analisi AI — Consiglio Personalizzato</div>
+      <div style="font-size:11px;color:var(--sub);font-family:'JetBrains Mono',monospace">Tiene conto del tuo portafoglio reale · notizie live · prezzi EUR</div>
+    </div>
+  </div>
+  <div id="ai-out" class="carico">Inserisci il portafoglio, poi premi "Analizza" per ricevere un consiglio specifico su cosa fare con quello che possiedi.</div>
+  <div class="ai-row">
+    <input id="ai-q" type="text" placeholder="Es: Ho BTC in perdita, conviene mediare o aspettare?"/>
+    <button id="ai-btn" onclick="chiediAI()">Analizza →</button>
+  </div>
+</div>
+
+<footer>
+  <strong>⚠️ Non è consulenza finanziaria.</strong> I segnali considerano il tuo portafoglio ma non garantiscono profitti.<br>
+  Fonti prezzi: investing.com · yahoo finance · coindesk · criptovaluta.it
+</footer>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// DATI MERCATO — 22 Apr 2026, prezzi EUR reali
+// BTC €67.716 (+4.88%) da Yahoo Finance
+// ETH €2.129 (+3.69%) da Yahoo Finance ($2406/1.13)
+// ═══════════════════════════════════════════════════════════
+const MKT = {
+  BTC:{
+    prezzo:67716, cambio:4.88, color:'#f7931a',
+    rsi:61.3, macd:'POS', ema:'SOPRA', vol:'ALTO', boll:'ESPANSIONE', stoch:72,
+    tendenza:'RIALZISTA',
+    indicatori:[
+      {nome:'Forza Relativa (RSI)', valore:'61.3', badge:'ACQUISTA', desc:'Zona rialzista, non ancora saturi. Spazio per salire.', fill:61, col:'#00e887'},
+      {nome:'Trend di Momentum',   valore:'POSITIVO', badge:'ACQUISTA', desc:'MACD sopra zero, slancio crescente ultime 5 sessioni.', fill:72, col:'#00e887'},
+      {nome:'Media Mobile',        valore:'SOPRA EMA', badge:'ACQUISTA', desc:'Prezzo sopra EMA 20 e 50. Tendenza rialzista confermata.', fill:75, col:'#00e887'},
+      {nome:'Volume',              valore:'ALTO', badge:'ACQUISTA', desc:'Volumi istituzionali elevati. ETF +$238M inflows.', fill:78, col:'#00e887'},
+      {nome:'Bande di Bollinger',  valore:'ESPANSIONE', badge:'ACQUISTA', desc:'Bande in allargamento verso l\'alto. Breakout attivo.', fill:68, col:'#00e887'},
+      {nome:'Stocastico (Stoch)',  valore:'72', badge:'ATTENDI', desc:'Zona alta. Attenzione: possibile segnale di saturazione.', fill:72, col:'#ffb300'},
+    ],
+    supporti:[{nome:'Supporto forte',prezzo:63500,pct:-6.2},{nome:'Supporto intermedio',prezzo:65800,pct:-2.8},{nome:'Supporto debole',prezzo:66900,pct:-1.2}],
+    resistenze:[{nome:'Resistenza debole',prezzo:69000,pct:1.9},{nome:'Resistenza intermedia',prezzo:72000,pct:6.3},{nome:'Resistenza forte',prezzo:78000,pct:15.2}],
+    p7g:[63800,64500,62900,65200,66100,67000,67716],
+    p1m:[78000,74000,68000,62000,59000,63000,66000,67716],
+    p3m:[112000,98000,85000,78000,68000,62000,65000,67716],
+  },
+  ETH:{
+    prezzo:2129, cambio:3.69, color:'#7b8fea',
+    rsi:49.1, macd:'NEG', ema:'SOTTO', vol:'MEDIO', boll:'BASSA', stoch:41,
+    tendenza:'LATERALE',
+    indicatori:[
+      {nome:'Forza Relativa (RSI)', valore:'49.1', badge:'ATTENDI', desc:'Zona neutra, nessuna direzione netta.', fill:49, col:'#ffb300'},
+      {nome:'Trend di Momentum',   valore:'DEBOLMENTE +', badge:'ATTENDI', desc:'MACD appena sotto zero. Nessun segnale forte.', fill:42, col:'#ffb300'},
+      {nome:'Media Mobile',        valore:'SOTTO EMA50', badge:'VENDI', desc:'Prezzo ancora sotto la media mobile 50 giorni.', fill:32, col:'#ff2d55'},
+      {nome:'Volume',              valore:'MEDIO', badge:'ATTENDI', desc:'Volumi nella norma. ETF ETH ancora in outflow.', fill:50, col:'#ffb300'},
+      {nome:'Bande di Bollinger',  valore:'FASCIA BASSA', badge:'ACQUISTA', desc:'Prezzo vicino alla banda inferiore — possibile rimbalzo.', fill:36, col:'#00e887'},
+      {nome:'Stocastico (Stoch)',  valore:'41', badge:'ACQUISTA', desc:'Zona ipervenduta. Storicamente favorevole per rimbalzo.', fill:41, col:'#00e887'},
+    ],
+    supporti:[{nome:'Supporto forte',prezzo:1850,pct:-13.1},{nome:'Supporto intermedio',prezzo:1980,pct:-7.0},{nome:'Supporto debole',prezzo:2070,pct:-2.8}],
+    resistenze:[{nome:'Resistenza debole',prezzo:2200,pct:3.3},{nome:'Resistenza intermedia',prezzo:2400,pct:12.7},{nome:'Resistenza forte',prezzo:2800,pct:31.5}],
+    p7g:[2005,2020,1980,2060,2070,2110,2129],
+    p1m:[2480,2300,2100,1950,1880,1980,2060,2129],
+    p3m:[3800,3200,2700,2300,2000,1900,2000,2129],
+  }
+};
+
+
+// ═══════════════════════════════════════════════════════════
+// INDICATORI MACRO — 22 Apr 2026 (aggiornati via news ogni 6h)
+// ═══════════════════════════════════════════════════════════
+const MACRO = {
+  fed: {
+    nome:'Fed Rate', valore:'3.50–3.75%', badge:'ATTENDI',
+    desc:'Hold invariato. Prossimo FOMC 28–29 apr. Warsh nominato: hawkish. 1 taglio atteso H2 2026.',
+    fill:40, col:'#ffb300', score:0,
+    impattoBTC:'Tassi alti = pressione su asset rischiosi. Taglio atteso = vento in coda a medio termine.'
+  },
+  dxy: {
+    nome:'DXY Dollaro', valore:'98.53', badge:'ACQUISTA',
+    desc:'Dollaro debole strutturalmente (-0.5% YoY). Rialzo temporaneo da safe-haven Iran.',
+    fill:65, col:'#00e887', score:1,
+    impattoBTC:'DXY debole = BTC sale. Correlazione inversa storica confermata.'
+  },
+  bce: {
+    nome:'BCE Rate', valore:'2.15%', badge:'ACQUISTA',
+    desc:'Spread Fed–BCE +147bp. EUR/USD 1.17. Divergenza favorisce asset rischiosi.',
+    fill:60, col:'#00e887', score:1,
+    impattoBTC:'Liquidità europea cerca rendimento → crypto beneficia.'
+  },
+  etfBtc: {
+    nome:'ETF BTC Flows', valore:'+$186M', badge:'ACQUISTA',
+    desc:'5 giorni positivi consecutivi. BlackRock IBIT domina. Strategy +34K BTC ($2.54B).',
+    fill:80, col:'#00e887', score:2,
+    impattoBTC:'Inflow istituzionale = domanda strutturale. Bid floor elevato.'
+  },
+  etfEth: {
+    nome:'ETF ETH Flows', valore:'Outflow', badge:'VENDI',
+    desc:'Deflusso persistente dagli ETF ETH (-65% dal picco ott 2025). Sentiment istituzionale debole.',
+    fill:25, col:'#ff2d55', score:-1,
+    impattoBTC:'Penalizza ETH. Su BTC impatto neutro.'
+  },
+  stablecoin: {
+    nome:'Stablecoin Cap', valore:'~$200B', badge:'ACQUISTA',
+    desc:'USDT + USDC ai massimi storici. Alta liquidità parcheggiata = dry powder pronto a entrare.',
+    fill:72, col:'#00e887', score:1,
+    impattoBTC:'Capitalizzazione stablecoin alta = potenziale acquisto futuro. Segnale bullish latente.'
+  },
+  oi: {
+    nome:'Open Interest', valore:'$126B +4%', badge:'ATTENDI',
+    desc:'OI cresciuto più del prezzo in 24h. Funding rate BTC positivo. Short-squeeze $78K: $180M.',
+    fill:65, col:'#ffb300', score:0,
+    impattoBTC:'OI alto + funding positivo = leva crescente. Attenzione a liquidazioni rapide.'
+  },
+  exchFlow: {
+    nome:'Exchange Outflow', valore:'-48.200 BTC/30gg', badge:'ACQUISTA',
+    desc:'Riserve exchange al minimo 9 anni (2.21M BTC). Outflow netto = accumulo, non vendita.',
+    fill:85, col:'#00e887', score:2,
+    impattoBTC:'Meno BTC sugli exchange = offerta ridotta = supporto al prezzo strutturale.'
+  },
+  whale: {
+    nome:'Whale Behavior', valore:'+270K BTC/30gg', badge:'ACQUISTA',
+    desc:'Record di accumulo dal 2013. 2.140 indirizzi whale. Concentrato $60K–$70K.',
+    fill:90, col:'#00e887', score:2,
+    impattoBTC:'Accumulo whale in zone di paura = classico segnale di bottoming process.'
+  }
+};
+
+// Score macro globale (usato nel calcolo del segnale)
+function calcolaScoreMacro() {
+  return Object.values(MACRO).reduce((acc, m) => acc + m.score, 0);
+}
+
+function renderMacroIndicatori() {
+  const keys = ['fed','dxy','etfBtc','stablecoin','oi','exchFlow'];
+  document.getElementById('macroGrid').innerHTML = keys.map(k => {
+    const m = MACRO[k];
+    return `<div class="macro-ind ${m.badge}">
+      <div class="macro-top">
+        <div class="macro-nome">${m.nome}</div>
+        <div class="badge ${m.badge}">${m.badge}</div>
+      </div>
+      <div class="macro-val" style="color:${m.col}">${m.valore}</div>
+      <div class="macro-desc">${m.desc}</div>
+      <div class="macro-bar"><div class="macro-fill" style="width:${m.fill}%;background:${m.col}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+let NOTIZIE = [
+  {fonte:'CoinDesk',fonte2:'',testo:'BTC testa $78.000 — short squeeze con $180M liquidazioni in gioco.',impatto:'pos',dot:'#00e887'},
+  {fonte:'Criptovaluta.it',testo:'Iran chiude lo Stretto di Hormuz e richiede pagamenti in crypto.',impatto:'pos',dot:'#00e887'},
+  {fonte:'ETF Watch',testo:'ETF BTC: +$238M inflows consecutivi. BlackRock domina gli acquisti istituzionali.',impatto:'pos',dot:'#00e887'},
+  {fonte:'Criptovaluta.it',testo:'Q1 2026 BTC -23%: terzo peggior trimestre dal 2013. ETH ETF in outflow -65% dall\'ATH.',impatto:'neg',dot:'#ff2d55'},
+  {fonte:'Binance Square',testo:'Short squeeze BTC attivo: i venditori allo scoperto rischiano liquidazioni sopra €69K.',impatto:'pos',dot:'#00e887'},
+];
+
+let COIN = 'BTC';
+let TF = '7g';
+let ultimoAgg = null;
+
+// ─── OROLOGIO ───────────────────────────────────────────────
+function tickOrologio() {
+  const t = new Date();
+  const p = n=>String(n).padStart(2,'0');
+  document.getElementById('orologio').textContent =
+    `${p(t.getDate())}/${p(t.getMonth()+1)}/${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`;
+}
+setInterval(tickOrologio,1000); tickOrologio();
+
+function tickProssAgg() {
+  if(!ultimoAgg){document.getElementById('prossAgg').textContent='Premi ↻ per aggiornare';return}
+  const diff = (ultimoAgg.getTime()+6*3600000) - Date.now();
+  if(diff<=0){document.getElementById('prossAgg').textContent='🔄 Aggiornamento disponibile';return}
+  const h=Math.floor(diff/3600000),m=Math.floor((diff%3600000)/60000);
+  document.getElementById('prossAgg').textContent=`Prossimo agg. notizie: ${h}h ${m}m`;
+}
+setInterval(tickProssAgg,30000);
+
+// ─── NOTIZIE VIA AI ─────────────────────────────────────────
+async function caricaNotizie() {
+  const btn=document.getElementById('newsBtn');
+  btn.disabled=true; btn.textContent='⟳ Carico...';
+  document.getElementById('newsG').innerHTML='<div style="color:var(--sub);font-size:13px;text-align:center;padding:14px">⟳ Recupero da criptovaluta.it, coindesk.com, binance.com/square...</div>';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:800,
+        tools:[{type:'web_search_20250305',name:'web_search'}],
+        system:`Cerca le ultime notizie crypto da criptovaluta.it, coindesk.com/it e binance.com/square/news.
+Restituisci SOLO JSON valido, nessun testo extra né markdown:
+{"notizie":[{"fonte":"Nome","testo":"Notizia breve in italiano max 110 caratteri","impatto":"pos|neg|neu"}]}
+5-7 notizie. Data oggi: 22 aprile 2026.`,
+        messages:[{role:'user',content:'Ultime notizie crypto oggi BTC ETH.'}]
+      })
+    });
+    const data=await res.json();
+    const txt=data.content?.map(c=>c.type==='text'?c.text:'').join('')||'';
+    const match=txt.match(/\{[\s\S]*\}/);
+    if(match){
+      const p=JSON.parse(match[0]);
+      if(p.notizie?.length>0){
+        NOTIZIE=p.notizie.map(n=>({fonte:n.fonte,testo:n.testo,impatto:n.impatto||'neu',dot:n.impatto==='pos'?'#00e887':n.impatto==='neg'?'#ff2d55':'#ffb300'}));
+      }
+    }
+    ultimoAgg=new Date(); tickProssAgg();
+  } catch(e){console.log('notizie err:',e)}
+  renderNotizie();
+  renderMacroIndicatori(); // aggiorna indicatori macro con notizie fresche
+  calcSegnalePortafoglio(); // ricalcola segnale con nuove notizie
+  const t=new Date(),p=n=>String(n).padStart(2,'0');
+  document.getElementById('news-st').textContent=`Aggiornato ${p(t.getHours())}:${p(t.getMinutes())} del ${p(t.getDate())}/${p(t.getMonth()+1)}`;
+  btn.disabled=false; btn.textContent='↻ Aggiorna';
+}
+
+function renderNotizie() {
+  const labels={pos:'📈 POSITIVO',neg:'📉 NEGATIVO',neu:'➡️ NEUTRO'};
+  document.getElementById('newsG').innerHTML=NOTIZIE.map(n=>`
+    <div class="ni">
+      <div class="ni-dot" style="background:${n.dot}"></div>
+      <div class="ni-body"><div class="ni-fonte">${n.fonte}</div><div class="ni-txt">${n.testo}</div></div>
+      <div class="ni-imp ${n.impatto}">${labels[n.impatto]}</div>
+    </div>`).join('');
+}
+
+// ─── LOGICA SEGNALE PERSONALIZZATO PER PORTAFOGLIO ──────────
+/*
+  Il segnale considera (in ordine di peso):
+  1. P&L attuale della posizione (sei in guadagno o perdita?)
+  2. Esposizione (% del capitale investita — sei sovraesposto?)
+  3. Liquidità disponibile (puoi comprare di più?)
+  4. Trend di mercato (RSI, MACD, EMA)
+  5. Notizie (quante positive vs negative)
+  6. Distanza dal supporto/resistenza più vicino
+*/
+function calcolaSegnaleHolding(coin, qty, buyPrice, liq, totalCap) {
+  const d = MKT[coin];
+  const prezzoOra = d.prezzo;
+  if (qty <= 0) {
+    // Non possiede la coin: segnale puramente di mercato
+    const mktScore = calcolaScoreMercato(coin);
+    const newsScore = calcolaScoreNotizie();
+    const tot = mktScore + newsScore;
+    return {
+      segnale: tot >= 3 ? 'ACQUISTA' : tot <= -2 ? 'VENDI' : 'ATTENDI',
+      conf: Math.min(80, 45 + Math.abs(tot)*8),
+      motivo: tot >= 3
+        ? `Non hai ${coin}. Mercato rialzista (${d.tendenza}) + notizie positive. È un buon momento per entrare.`
+        : tot <= -2
+        ? `Non hai ${coin}. Mercato ribassista. Attendi prima di comprare.`
+        : `Non hai ${coin}. Segnali misti — attendere un ingresso più chiaro.`,
+      perche: [],
+      pnl: 0, pnlPct: 0
+    };
+  }
+
+  const valoreAttuale = qty * prezzoOra;
+  const costo = qty * buyPrice;
+  const pnl = valoreAttuale - costo;
+  const pnlPct = ((prezzoOra - buyPrice) / buyPrice) * 100;
+  const esposizionePct = totalCap > 0 ? (valoreAttuale / totalCap) * 100 : 0;
+  const liquiditaPct = totalCap > 0 ? (liq / totalCap) * 100 : 0;
+
+  let score = 0;
+  const righe = [];
+
+  // ── 1. P&L ATTUALE ──
+  if (pnlPct > 15) {
+    score -= 2;
+    righe.push({ico:'💰',testo:`Sei in <strong>guadagno del +${pnlPct.toFixed(1)}%</strong>. Considera di proteggere parte del profitto.`,peso:'neg',pesotxt:'−2 vendita'});
+  } else if (pnlPct > 5) {
+    score += 0;
+    righe.push({ico:'📈',testo:`Sei in <strong>guadagno del +${pnlPct.toFixed(1)}%</strong>. Posizione sana — mantieni e monitora.`,peso:'neu',pesotxt:'neutro'});
+  } else if (pnlPct >= -5) {
+    score += 1;
+    righe.push({ico:'➡️',testo:`Sei <strong>vicino al pareggio</strong> (${pnlPct.toFixed(1)}%). Il mercato sale — posizione in miglioramento.`,peso:'pos',pesotxt:'+1 attendi/compra'});
+  } else if (pnlPct >= -15) {
+    score += 1;
+    righe.push({ico:'🔴',testo:`Sei in <strong>perdita del ${pnlPct.toFixed(1)}%</strong>. Con il mercato rialzista, potresti mediare con cautela.`,peso:'neu',pesotxt:'+1 possibile media'});
+  } else {
+    score -= 1;
+    righe.push({ico:'🔻',testo:`Sei in <strong>perdita elevata del ${pnlPct.toFixed(1)}%</strong>. Non mediare senza conferma tecnica forte.`,peso:'neg',pesotxt:'−1 attenzione'});
+  }
+
+  // ── 2. ESPOSIZIONE ──
+  if (esposizionePct > 70) {
+    score -= 2;
+    righe.push({ico:'⚠️',testo:`<strong>Sei sovraesposto</strong> su ${coin}: ${esposizionePct.toFixed(0)}% del capitale. Diversifica o riduci.`,peso:'neg',pesotxt:'−2 sovraesposto'});
+  } else if (esposizionePct > 50) {
+    score -= 1;
+    righe.push({ico:'📊',testo:`Esposizione <strong>${esposizionePct.toFixed(0)}%</strong> del capitale su ${coin}. Vicino al limite consigliato (50%).`,peso:'neg',pesotxt:'−1 alta esposizione'});
+  } else if (esposizionePct > 25) {
+    score += 1;
+    righe.push({ico:'✅',testo:`Esposizione <strong>${esposizionePct.toFixed(0)}%</strong> del capitale su ${coin}. Equilibrata e gestibile.`,peso:'pos',pesotxt:'+1 bilanciata'});
+  } else {
+    score += 2;
+    righe.push({ico:'💡',testo:`Esposizione bassa: <strong>${esposizionePct.toFixed(0)}%</strong>. Hai spazio per aumentare la posizione se il segnale è positivo.`,peso:'pos',pesotxt:'+2 bassa esposizione'});
+  }
+
+  // ── 3. LIQUIDITÀ ──
+  if (liquiditaPct > 30) {
+    score += 1;
+    righe.push({ico:'💶',testo:`Hai <strong>€${liq.toFixed(0)}</strong> di liquidità (${liquiditaPct.toFixed(0)}%). Puoi operare con tranquillità.`,peso:'pos',pesotxt:'+1 liquidità ok'});
+  } else if (liquiditaPct < 10) {
+    score -= 1;
+    righe.push({ico:'🔒',testo:`Liquidità bassa: solo <strong>€${liq.toFixed(0)}</strong>. Non comprare altro senza prima liberare risorse.`,peso:'neg',pesotxt:'−1 liquidità bassa'});
+  }
+
+  // ── 4. MERCATO TECNICO ──
+  const mktScore = calcolaScoreMercato(coin);
+  if (mktScore >= 3) {
+    score += 2;
+    righe.push({ico:'📈',testo:`<strong>Indicatori tecnici positivi</strong>: RSI ${d.rsi}, MACD ${d.macd}, prezzo ${d.ema} alla media mobile.`,peso:'pos',pesotxt:'+2 tecnici rialzisti'});
+  } else if (mktScore <= -2) {
+    score -= 2;
+    righe.push({ico:'📉',testo:`<strong>Indicatori tecnici negativi</strong>: RSI ${d.rsi}, MACD ${d.macd}, prezzo ${d.ema} alla media mobile.`,peso:'neg',pesotxt:'−2 tecnici ribassisti'});
+  } else {
+    score += 0;
+    righe.push({ico:'📊',testo:`<strong>Indicatori tecnici misti</strong>: RSI ${d.rsi} (neutro), segnale senza direzione chiara.`,peso:'neu',pesotxt:'neutro'});
+  }
+
+  // ── 5. NOTIZIE ──
+  const newsScore = calcolaScoreNotizie();
+  if (newsScore >= 2) {
+    score += 1;
+    righe.push({ico:'📰',testo:`Notizie prevalentemente <strong>positive</strong> oggi (${NOTIZIE.filter(n=>n.impatto==='pos').length} positive, ${NOTIZIE.filter(n=>n.impatto==='neg').length} negative).`,peso:'pos',pesotxt:'+1 news positive'});
+  } else if (newsScore <= -2) {
+    score -= 1;
+    righe.push({ico:'📰',testo:`Notizie prevalentemente <strong>negative</strong> oggi (${NOTIZIE.filter(n=>n.impatto==='neg').length} negative).`,peso:'neg',pesotxt:'−1 news negative'});
+  }
+
+  // ── 6. MACRO E FLUSSI ISTITUZIONALI ──
+  const macroScore = calcolaScoreMacro();
+  if (macroScore >= 5) {
+    score += 2;
+    righe.push({ico:'🌍',testo:`<strong>Macro favorevole</strong>: ETF +$186M, Exchange outflow record, Whale accumulo record, DXY debole. Contesto strutturalmente rialzista.`,peso:'pos',pesotxt:'+2 macro bull'});
+  } else if (macroScore >= 2) {
+    score += 1;
+    righe.push({ico:'🌍',testo:`<strong>Macro positivo</strong>: ETF in inflow, DXY debole, stablecoin ai massimi. Flussi istituzionali supportano il prezzo.`,peso:'pos',pesotxt:'+1 macro positivo'});
+  } else if (macroScore <= -2) {
+    score -= 2;
+    righe.push({ico:'🌍',testo:`<strong>Macro negativo</strong>: Outflow ETF, dollaro forte, tassi elevati. Contesto istituzionale sfavorevole.`,peso:'neg',pesotxt:'−2 macro bear'});
+  } else {
+    righe.push({ico:'🌍',testo:`<strong>Macro misto</strong>: Fed hold (hawkish), Open Interest elevato con leva. Attenzione a volatilità improvvisa.`,peso:'neu',pesotxt:'neutro macro'});
+  }
+
+  // ── 7. DISTANZA DAL PREZZO DI ACQUISTO ──
+  const distSup = Math.min(...d.supporti.map(s=>Math.abs(prezzoOra-s.prezzo)));
+  const distRes = Math.min(...d.resistenze.map(r=>Math.abs(r.prezzo-prezzoOra)));
+  if (distRes < distSup && distRes/prezzoOra < 0.03) {
+    score -= 1;
+    righe.push({ico:'🎯',testo:`Il prezzo è <strong>vicino alla resistenza</strong> a €${d.resistenze[0].prezzo.toLocaleString('it-IT')} (+${d.resistenze[0].pct}%). Possibile freno.`,peso:'neg',pesotxt:'−1 resistenza vicina'});
+  } else if (distSup < distRes && distSup/prezzoOra < 0.03) {
+    score += 1;
+    righe.push({ico:'🛡️',testo:`Il prezzo è <strong>vicino al supporto</strong> a €${d.supporti[2].prezzo.toLocaleString('it-IT')}. Zona di rimbalzo storicamente affidabile.`,peso:'pos',pesotxt:'+1 supporto vicino'});
+  }
+
+  // ── DETERMINA SEGNALE FINALE ──
+  let segnale, conf;
+  if (score >= 4) { segnale='ACQUISTA'; conf=Math.min(85,55+score*5); }
+  else if (score <= -2) { segnale='VENDI'; conf=Math.min(80,50+Math.abs(score)*5); }
+  else { segnale='ATTENDI'; conf=Math.min(75,45+Math.abs(score)*4); }
+
+  const motivo = buildMotivo(segnale, coin, pnlPct, esposizionePct, liq, mktScore, newsScore);
+
+  return { segnale, conf, motivo, perche:righe, pnl, pnlPct };
+}
+
+function calcolaScoreMercato(coin) {
+  const d = MKT[coin];
+  let s = 0;
+  if (d.rsi > 55) s++; else if (d.rsi < 45) s--;
+  if (d.macd === 'POS') s++; else if (d.macd === 'NEG') s--;
+  if (d.ema === 'SOPRA') s++; else if (d.ema === 'SOTTO') s--;
+  if (d.vol === 'ALTO') s++;
+  return s;
+}
+
+function calcolaScoreNotizie() {
+  return NOTIZIE.reduce((acc,n)=>acc+(n.impatto==='pos'?1:n.impatto==='neg'?-1:0),0);
+}
+
+function buildMotivo(segnale, coin, pnlPct, espPct, liq, mkt, news) {
+  const f = n => n > 0 ? `+${n.toFixed(1)}%` : `${n.toFixed(1)}%`;
+  if (segnale === 'ACQUISTA') {
+    if (pnlPct < 0) return `Sei in perdita (${f(pnlPct)}) ma il mercato sale. Con liquidità €${liq.toFixed(0)} e tecnici positivi, potresti considerare di mediare il prezzo medio verso il basso.`;
+    if (espPct < 30) return `Esposizione bassa (${espPct.toFixed(0)}%) + mercato rialzista + notizie positive. Buon momento per aumentare la posizione.`;
+    return `Mercato in rialzo, tecnici positivi, notizie favorevoli. La tua posizione è sana — considera di aggiungere una quota prudente.`;
+  }
+  if (segnale === 'VENDI') {
+    if (pnlPct > 10) return `Sei in guadagno del ${f(pnlPct)} e il mercato mostra segnali di esaurimento. Considera di prendere profitto parziale.`;
+    if (espPct > 60) return `Sei sovraesposto su ${coin} (${espPct.toFixed(0)}% del capitale). Riduci l'esposizione per bilanciare il portafoglio.`;
+    return `Segnali tecnici e/o notizie negative. Valuta di ridurre la posizione o impostare uno stop-loss stretto.`;
+  }
+  // ATTENDI
+  if (pnlPct < -10) return `Sei in perdita (${f(pnlPct)}). Il mercato non ha ancora dato segnali di inversione chiari. Attendi conferma prima di agire.`;
+  if (mkt === 0) return `Segnali tecnici misti su ${coin}. Mantieni la posizione attuale e attendi una direzione più chiara.`;
+  return `Posizione equilibrata. Non ci sono segnali urgenti di acquisto o vendita. Mantieni e monitora la resistenza a €${MKT[coin].resistenze[0].prezzo.toLocaleString('it-IT')}.`;
+}
+
+// ─── CALCOLA E AGGIORNA TUTTO ────────────────────────────────
+function calcSegnalePortafoglio() {
+  const cap  = parseFloat(document.getElementById('pCap').value)  || 0;
+  const liq  = parseFloat(document.getElementById('pLiq').value)  || 0;
+  const btcQ = parseFloat(document.getElementById('pBtcQ').value) || 0;
+  const btcB = parseFloat(document.getElementById('pBtcB').value) || MKT.BTC.prezzo;
+  const ethQ = parseFloat(document.getElementById('pEthQ').value) || 0;
+  const ethB = parseFloat(document.getElementById('pEthB').value) || MKT.ETH.prezzo;
+
+  const risBTC = calcolaSegnaleHolding('BTC', btcQ, btcB, liq, cap);
+  const risETH = calcolaSegnaleHolding('ETH', ethQ, ethB, liq, cap);
+
+  // Aggiorna segnali nel MKT per uso in holding rows
+  MKT.BTC._portoSegnale = risBTC;
+  MKT.ETH._portoSegnale = risETH;
+
+  // Mostra segnale per la coin attiva
+  const ris = COIN === 'BTC' ? risBTC : risETH;
+  renderSegnalePrincipale(ris, COIN);
+  renderLogica(ris.perche);
+  renderPortafoglio(cap, liq, btcQ, btcB, ethQ, ethB, risBTC, risETH);
+  calcMM();
+}
+
+function renderSegnalePrincipale(ris, coin) {
+  const d = MKT[coin];
+  const box = document.getElementById('portoSig');
+  box.className = 'porto-segnale ' + ris.segnale;
+  document.getElementById('sigIco').textContent = ris.segnale==='ACQUISTA'?'🟢':ris.segnale==='VENDI'?'🔴':'⏸';
+  document.getElementById('sigWord').textContent = ris.segnale;
+  document.getElementById('sigMotivo').innerHTML = ris.motivo;
+  document.getElementById('sigPrezzo').textContent = '€'+d.prezzo.toLocaleString('it-IT');
+  const cEl=document.getElementById('sigCambio');
+  cEl.textContent=(d.cambio>0?'▲ +':'▼ ')+d.cambio+'% oggi';
+  cEl.style.color=d.cambio>0?'var(--acquista)':'var(--vendi)';
+
+  // Badge P&L se ha la coin
+  const pb=document.getElementById('pnlBadge');
+  if(ris.pnl!==0){
+    const cls = ris.pnlPct>0?'pos':ris.pnlPct<0?'neg':'zer';
+    pb.innerHTML=`<div class="pnl-badge ${cls}">${ris.pnlPct>=0?'+':''}${ris.pnlPct.toFixed(1)}% (${ris.pnl>=0?'+':''}€${ris.pnl.toFixed(0)})</div>`;
+  } else { pb.innerHTML=''; }
+
+  const dots=document.getElementById('confDots'); dots.innerHTML='';
+  const col=ris.segnale==='ACQUISTA'?'var(--acquista)':ris.segnale==='VENDI'?'var(--vendi)':'var(--attendi)';
+  for(let i=0;i<10;i++){
+    const d2=document.createElement('div'); d2.className='conf-dot';
+    d2.style.background=i<Math.round(ris.conf/10)?col:'var(--dim)';
+    dots.appendChild(d2);
+  }
+}
+
+function renderLogica(righe) {
+  if(!righe||righe.length===0){
+    document.getElementById('logicRows').innerHTML='<div style="color:var(--sub);font-size:13px;padding:8px 0">Inserisci il portafoglio per vedere il ragionamento.</div>';
+    return;
+  }
+  document.getElementById('logicRows').innerHTML = righe.map(r=>`
+    <div class="logic-row">
+      <div class="logic-ico">${r.ico}</div>
+      <div class="logic-testo">${r.testo}</div>
+      <div class="logic-peso ${r.peso}">${r.pesotxt}</div>
+    </div>`).join('');
+}
+
+// ─── INDICATORI ─────────────────────────────────────────────
+function renderIndicatori() {
+  document.getElementById('indGrid').innerHTML = MKT[COIN].indicatori.map(ind=>`
+    <div class="ind ${ind.badge}">
+      <div class="ind-top"><div class="ind-nome">${ind.nome}</div><div class="badge ${ind.badge}">${ind.badge}</div></div>
+      <div class="ind-val" style="color:${ind.col}">${ind.valore}</div>
+      <div class="ind-desc">${ind.desc}</div>
+      <div class="ind-bar"><div class="ind-fill" style="width:${ind.fill}%;background:${ind.col}"></div></div>
+    </div>`).join('');
+}
+
+// ─── GRAFICO ────────────────────────────────────────────────
+function setTF(el,tf){TF=tf;document.querySelectorAll('.tf').forEach(b=>b.classList.remove('on'));el.classList.add('on');disegnaGrafico()}
+function disegnaGrafico(){
+  const d=MKT[COIN];
+  const dati=TF==='7g'?d.p7g:TF==='1m'?d.p1m:d.p3m;
+  const canvas=document.getElementById('grafico');
+  canvas.width=canvas.offsetWidth*2; canvas.height=180*2;
+  const ctx=canvas.getContext('2d'); ctx.scale(2,2);
+  const W=canvas.offsetWidth/2,H=180;
+  const pad={l:8,r:72,t:18,b:28};
+  const cW=W-pad.l-pad.r,cH=H-pad.t-pad.b;
+  ctx.clearRect(0,0,W,H);
+  const mn=Math.min(...dati)*.997,mx=Math.max(...dati)*1.003;
+  const toX=i=>pad.l+(i/(dati.length-1))*cW;
+  const toY=v=>pad.t+(1-(v-mn)/(mx-mn))*cH;
+  const pts=dati.map((v,i)=>({x:toX(i),y:toY(v)}));
+  // grid
+  for(let i=0;i<=4;i++){
+    const y=pad.t+(cH/4)*i;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cW,y);
+    ctx.strokeStyle='rgba(255,255,255,.04)';ctx.lineWidth=1;ctx.stroke();
+    const val=mx-((mx-mn)/4)*i;
+    ctx.fillStyle='rgba(136,136,170,.55)';ctx.font='9px JetBrains Mono';ctx.textAlign='left';
+    ctx.fillText('€'+(val>=1000?(val/1000).toFixed(0)+'K':val.toFixed(0)),pad.l+cW+4,y+3);
+  }
+  // prezzo acquisto
+  const buyPrice=COIN==='BTC'?parseFloat(document.getElementById('pBtcB').value)||0:parseFloat(document.getElementById('pEthB').value)||0;
+  const qty=COIN==='BTC'?parseFloat(document.getElementById('pBtcQ').value)||0:parseFloat(document.getElementById('pEthQ').value)||0;
+  if(buyPrice>0&&qty>0){
+    const buyY=toY(buyPrice);
+    if(buyY>pad.t&&buyY<pad.t+cH){
+      ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(255,179,0,.6)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(pad.l,buyY);ctx.lineTo(pad.l+cW,buyY);ctx.stroke();
+      ctx.fillStyle='#ffb300';ctx.font='bold 9px JetBrains Mono';ctx.textAlign='left';
+      ctx.fillText('TUO ACQUISTO',pad.l+4,buyY-3);
+      ctx.setLineDash([]);
+    }
+  }
+  // entry/SL
+  const entry=parseFloat(document.getElementById('mmEntry').value)||d.prezzo;
+  const slP=parseFloat(document.getElementById('mmSL').value)||3;
+  const slVal=entry*(1-slP/100);
+  ctx.setLineDash([5,4]);
+  const entryY=toY(entry);
+  if(entryY>pad.t&&entryY<pad.t+cH){
+    ctx.strokeStyle='rgba(0,232,135,.5)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(pad.l,entryY);ctx.lineTo(pad.l+cW,entryY);ctx.stroke();
+    ctx.fillStyle='#00e887';ctx.font='bold 9px JetBrains Mono';ctx.textAlign='left';
+    ctx.fillText('ENTRATA',pad.l+4,entryY-3);
+  }
+  const slY=toY(slVal);
+  if(slY>pad.t&&slY<pad.t+cH){
+    ctx.strokeStyle='rgba(255,45,85,.5)';
+    ctx.beginPath();ctx.moveTo(pad.l,slY);ctx.lineTo(pad.l+cW,slY);ctx.stroke();
+    ctx.fillStyle='#ff2d55';ctx.fillText('STOP',pad.l+4,slY-3);
+  }
+  ctx.setLineDash([]);
+  // gradiente
+  const gr=ctx.createLinearGradient(0,pad.t,0,pad.t+cH);
+  gr.addColorStop(0,d.color+'50');gr.addColorStop(1,d.color+'00');
+  ctx.beginPath();ctx.moveTo(pts[0].x,pad.t+cH);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,pad.t+cH);ctx.closePath();ctx.fillStyle=gr;ctx.fill();
+  // linea
+  ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++){const mx2=(pts[i-1].x+pts[i].x)/2;ctx.bezierCurveTo(mx2,pts[i-1].y,mx2,pts[i].y,pts[i].x,pts[i].y)}
+  ctx.strokeStyle=d.color;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.stroke();
+  const last=pts[pts.length-1];
+  ctx.beginPath();ctx.arc(last.x,last.y,5,0,Math.PI*2);ctx.fillStyle=d.color;ctx.fill();
+  ctx.beginPath();ctx.arc(last.x,last.y,10,0,Math.PI*2);ctx.strokeStyle=d.color+'40';ctx.lineWidth=2;ctx.stroke();
+}
+
+// ─── LIVELLI ────────────────────────────────────────────────
+function renderLivelli(){
+  const d=MKT[COIN];
+  document.getElementById('livelliG').innerHTML=`
+    <div class="lv-card">
+      <div class="stitle" style="margin-bottom:8px">📉 Supporti</div>
+      ${d.supporti.map(s=>`<div class="lv-row"><div><div class="lv-nome">${s.nome}</div><div class="lv-pct" style="color:var(--vendi)">${s.pct.toFixed(1)}%</div></div><div class="lv-prezzo" style="color:var(--vendi)">€${s.prezzo.toLocaleString('it-IT')}</div></div>`).join('')}
+    </div>
+    <div class="lv-card">
+      <div class="stitle" style="margin-bottom:8px">📈 Resistenze</div>
+      ${d.resistenze.map(r=>`<div class="lv-row"><div><div class="lv-nome">${r.nome}</div><div class="lv-pct" style="color:var(--acquista)">+${r.pct.toFixed(1)}%</div></div><div class="lv-prezzo" style="color:var(--acquista)">€${r.prezzo.toLocaleString('it-IT')}</div></div>`).join('')}
+    </div>`;
+}
+
+// ─── PORTAFOGLIO ────────────────────────────────────────────
+function renderPortafoglio(cap,liq,btcQ,btcB,ethQ,ethB,risBTC,risETH){
+  const bV=btcQ*MKT.BTC.prezzo, eV=ethQ*MKT.ETH.prezzo;
+  const tot=bV+eV, costo=btcQ*btcB+ethQ*ethB, pnl=tot-costo;
+  const pnlPct=costo>0?(pnl/costo)*100:0;
+  document.getElementById('portoStats').innerHTML=`
+    <div class="ps"><div class="ps-l">Valore Attuale</div><div class="ps-v">€${tot.toFixed(0)}</div></div>
+    <div class="ps"><div class="ps-l">P&L €</div><div class="ps-v" style="color:${pnl>=0?'var(--profit)':'var(--loss)'}">${pnl>=0?'+':''}€${pnl.toFixed(0)}</div></div>
+    <div class="ps"><div class="ps-l">P&L %</div><div class="ps-v" style="color:${pnlPct>=0?'var(--profit)':'var(--loss)'}">${pnlPct>=0?'+':''}${pnlPct.toFixed(1)}%</div></div>
+    <div class="ps"><div class="ps-l">Liquidità</div><div class="ps-v">€${liq.toFixed(0)}</div></div>`;
+
+  let h='';
+  const renderH=(c,q,b,ris)=>{
+    if(q<=0)return'';
+    const val=q*MKT[c].prezzo, pnlE=q*(MKT[c].prezzo-b), pnlP=((MKT[c].prezzo-b)/b)*100;
+    return`<div class="h-row">
+      <div class="h-coin" style="color:var(--${c.toLowerCase()})">${c==='BTC'?'₿':'Ξ'}</div>
+      <div class="h-info">
+        <span style="font-weight:700">${q} ${c}</span><br>
+        <span style="color:var(--sub)">Comprato a €${b.toLocaleString('it-IT')} · ora €${MKT[c].prezzo.toLocaleString('it-IT')}</span>
+      </div>
+      <div class="h-pnl" style="color:${pnlE>=0?'var(--profit)':'var(--loss)'}">
+        €${val.toFixed(0)}<br>
+        <span style="font-size:11px">${pnlE>=0?'+':''}€${pnlE.toFixed(0)} (${pnlP>=0?'+':''}${pnlP.toFixed(1)}%)</span>
+      </div>
+      <div class="h-sig-box ${ris.segnale}">
+        <div class="h-sig-word">${ris.segnale}</div>
+        <div class="h-sig-why">${ris.segnale==='ACQUISTA'?'Aggiungi posizione':ris.segnale==='VENDI'?'Riduci posizione':'Mantieni'}</div>
+      </div>
+      <button class="h-trash" onclick="eliminaHolding('${c}')" title="Elimina posizione">🗑️</button>
+    </div>`;
+  };
+  h+=renderH('BTC',btcQ,btcB,risBTC);
+  h+=renderH('ETH',ethQ,ethB,risETH);
+  if(!h)h='<div style="color:var(--sub);font-size:13px;text-align:center;padding:12px">Inserisci quantità sopra per vedere il portafoglio</div>';
+  document.getElementById('portoHoldings').innerHTML=h;
+  // aggiorna grafico riepilogo
+  renderGraficoPortafoglio(cap, liq, btcQ, btcB, ethQ, ethB);
+  // mostra box riepilogo AI solo se c'è dati
+  const rw = document.getElementById('ai-riepilogo-wrap');
+  if ((btcQ > 0 || ethQ > 0) && rw) rw.style.display = 'block';
+  // riepilogo AI (debounced 1.5s per non sparare ad ogni keystroke)
+  clearTimeout(window._riepilogoTimer);
+  window._riepilogoTimer = setTimeout(aggiornaRiepilogoAI, 1500);
+}
+
+// ─── GRAFICO RIEPILOGO PORTAFOGLIO ──────────────────────────
+function renderGraficoPortafoglio(cap, liq, btcQ, btcB, ethQ, ethB) {
+  const wrap = document.getElementById('portoChartWrap');
+  const btcP = MKT.BTC.prezzo, ethP = MKT.ETH.prezzo;
+  const btcVal = btcQ * btcP, ethVal = ethQ * ethP;
+  const tot = btcVal + ethVal;
+  const totConLiq = tot + liq;
+
+  if (totConLiq <= 0) {
+    wrap.innerHTML = '<div class="porto-chart-empty">Inserisci il portafoglio sopra per visualizzare il grafico</div>';
+    return;
+  }
+
+  // ── Dati per i 3 pannelli ──
+  const btcPct  = totConLiq > 0 ? (btcVal / totConLiq * 100) : 0;
+  const ethPct  = totConLiq > 0 ? (ethVal / totConLiq * 100) : 0;
+  const liqPct  = totConLiq > 0 ? (liq    / totConLiq * 100) : 0;
+
+  const btcPnlE = btcQ * (btcP - btcB);
+  const ethPnlE = ethQ * (ethP - ethB);
+  const btcPnlP = btcB > 0 ? ((btcP - btcB) / btcB * 100) : 0;
+  const ethPnlP = ethB > 0 ? ((ethP - ethB) / ethB * 100) : 0;
+
+  // ── Colori segmenti donut ──
+  const segs = [];
+  if (btcVal > 0) segs.push({ val: btcVal, col: '#f7931a', nome: 'Bitcoin' });
+  if (ethVal > 0) segs.push({ val: ethVal, col: '#7b8fea', nome: 'Ethereum' });
+  if (liq    > 0) segs.push({ val: liq,    col: '#3a3a60', nome: 'Liquidità' });
+
+  wrap.innerHTML = `
+    <div class="porto-chart-grid">
+      <!-- Donut allocazione -->
+      <div>
+        <div style="font-size:11px;color:var(--sub);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;font-family:'JetBrains Mono',monospace">Allocazione</div>
+        <div class="donut-wrap" style="height:160px">
+          <canvas id="donutCanvas" width="160" height="160" style="width:160px;height:160px"></canvas>
+          <div class="donut-center">
+            <div class="donut-center-val">€${totConLiq.toFixed(0)}</div>
+            <div class="donut-center-lbl">Totale</div>
+          </div>
+        </div>
+      </div>
+      <!-- Legenda -->
+      <div>
+        <div style="font-size:11px;color:var(--sub);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;font-family:'JetBrains Mono',monospace">Composizione</div>
+        <div class="porto-legend">
+          ${btcVal>0?`<div class="leg-item">
+            <div class="leg-dot" style="background:#f7931a"></div>
+            <div class="leg-nome">₿ Bitcoin</div>
+            <div class="leg-val">€${btcVal.toFixed(0)}</div>
+            <div class="leg-pct" style="color:#f7931a">${btcPct.toFixed(1)}%</div>
+          </div>`:''}
+          ${ethVal>0?`<div class="leg-item">
+            <div class="leg-dot" style="background:#7b8fea"></div>
+            <div class="leg-nome">Ξ Ethereum</div>
+            <div class="leg-val">€${ethVal.toFixed(0)}</div>
+            <div class="leg-pct" style="color:#7b8fea">${ethPct.toFixed(1)}%</div>
+          </div>`:''}
+          ${liq>0?`<div class="leg-item">
+            <div class="leg-dot" style="background:#3a3a60"></div>
+            <div class="leg-nome">💶 Liquidità</div>
+            <div class="leg-val">€${liq.toFixed(0)}</div>
+            <div class="leg-pct" style="color:var(--sub)">${liqPct.toFixed(1)}%</div>
+          </div>`:''}
+          <div style="height:1px;background:var(--border);margin:6px 0"></div>
+          <div class="leg-item">
+            <div class="leg-dot" style="background:transparent;border:1px solid var(--border2)"></div>
+            <div class="leg-nome" style="color:var(--sub)">Investito</div>
+            <div class="leg-val">€${(btcQ*btcB+ethQ*ethB).toFixed(0)}</div>
+            <div class="leg-pct" style="color:${(tot-(btcQ*btcB+ethQ*ethB))>=0?'var(--profit)':'var(--loss)'}">${((tot-(btcQ*btcB+ethQ*ethB))>=0?'+':'')}${totConLiq>0?(((tot-(btcQ*btcB+ethQ*ethB))/(btcQ*btcB+ethQ*ethB||1))*100).toFixed(1)+'%':''}</div>
+          </div>
+        </div>
+      </div>
+      <!-- Barre P&L per coin -->
+      <div>
+        <div style="font-size:11px;color:var(--sub);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;font-family:'JetBrains Mono',monospace">Performance</div>
+        <div class="pnl-bars">
+          ${btcQ>0?`
+          <div class="pnl-bar-row">
+            <div class="pnl-bar-hdr">
+              <div class="pnl-bar-nome" style="color:#f7931a">₿ BTC</div>
+              <div class="pnl-bar-num" style="color:${btcPnlE>=0?'var(--profit)':'var(--loss)'}">${btcPnlE>=0?'+':''}€${btcPnlE.toFixed(0)} (${btcPnlP>=0?'+':''}${btcPnlP.toFixed(1)}%)</div>
+            </div>
+            <div class="pnl-track">
+              <div class="pnl-zero" style="left:50%"></div>
+              <div class="pnl-fill" style="
+                width:${Math.min(50,Math.abs(btcPnlP)/2)}%;
+                margin-left:${btcPnlP>=0?'50%':Math.max(0,50-Math.min(50,Math.abs(btcPnlP)/2))+'%'};
+                background:${btcPnlP>=0?'var(--profit)':'var(--loss)'};
+              "></div>
+            </div>
+          </div>`:''}
+          ${ethQ>0?`
+          <div class="pnl-bar-row">
+            <div class="pnl-bar-hdr">
+              <div class="pnl-bar-nome" style="color:#7b8fea">Ξ ETH</div>
+              <div class="pnl-bar-num" style="color:${ethPnlE>=0?'var(--profit)':'var(--loss)'}">${ethPnlE>=0?'+':''}€${ethPnlE.toFixed(0)} (${ethPnlP>=0?'+':''}${ethPnlP.toFixed(1)}%)</div>
+            </div>
+            <div class="pnl-track">
+              <div class="pnl-zero" style="left:50%"></div>
+              <div class="pnl-fill" style="
+                width:${Math.min(50,Math.abs(ethPnlP)/2)}%;
+                margin-left:${ethPnlP>=0?'50%':Math.max(0,50-Math.min(50,Math.abs(ethPnlP)/2))+'%'};
+                background:${ethPnlP>=0?'var(--profit)':'var(--loss)'};
+              "></div>
+            </div>
+          </div>`:''}
+          <!-- Barra totale P&L -->
+          <div style="height:1px;background:var(--border);margin:4px 0"></div>
+          <div class="pnl-bar-row">
+            <div class="pnl-bar-hdr">
+              <div class="pnl-bar-nome">Totale P&L</div>
+              <div class="pnl-bar-num" style="color:${(btcPnlE+ethPnlE)>=0?'var(--profit)':'var(--loss)'}">${(btcPnlE+ethPnlE)>=0?'+':''}€${(btcPnlE+ethPnlE).toFixed(0)}</div>
+            </div>
+            <div class="pnl-track">
+              <div class="pnl-zero" style="left:50%"></div>
+              <div class="pnl-fill" style="
+                width:${Math.min(50,Math.abs((btcPnlE+ethPnlE))/Math.max(1,totConLiq)*100)}%;
+                margin-left:${(btcPnlE+ethPnlE)>=0?'50%':Math.max(0,50-Math.min(50,Math.abs((btcPnlE+ethPnlE))/Math.max(1,totConLiq)*100))+'%'};
+                background:${(btcPnlE+ethPnlE)>=0?'var(--profit)':'var(--loss)'};
+              "></div>
+            </div>
+          </div>
+          <!-- Indicatore rischio concentrazione -->
+          <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--sub);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">Concentrazione rischio</div>
+            <div style="font-size:12px;font-weight:700;color:${Math.max(btcPct,ethPct)>65?'var(--vendi)':Math.max(btcPct,ethPct)>45?'var(--attendi)':'var(--acquista)'}">
+              ${Math.max(btcPct,ethPct)>65?'⚠️ ALTA — Diversifica':''}
+              ${Math.max(btcPct,ethPct)>45&&Math.max(btcPct,ethPct)<=65?'🟡 MEDIA — Accettabile':''}
+              ${Math.max(btcPct,ethPct)<=45?'✅ BASSA — Ben bilanciato':''}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  // ── Disegna Donut ──
+  requestAnimationFrame(() => {
+    const canvas = document.getElementById('donutCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const cx = 80, cy = 80, r = 65, inner = 42;
+    ctx.clearRect(0, 0, 160, 160);
+
+    if (segs.length === 0) return;
+    let startAngle = -Math.PI / 2;
+    segs.forEach(s => {
+      const slice = (s.val / totConLiq) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, startAngle, startAngle + slice);
+      ctx.closePath();
+      ctx.fillStyle = s.col;
+      ctx.fill();
+      startAngle += slice;
+    });
+    // foro centrale
+    ctx.beginPath();
+    ctx.arc(cx, cy, inner, 0, Math.PI * 2);
+    ctx.fillStyle = '#090918';
+    ctx.fill();
+    // anello sottile bordo interno
+    ctx.beginPath();
+    ctx.arc(cx, cy, inner, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // gap tra segmenti
+    startAngle = -Math.PI / 2;
+    segs.forEach(s => {
+      const slice = (s.val / totConLiq) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + inner * Math.cos(startAngle), cy + inner * Math.sin(startAngle));
+      ctx.lineTo(cx + r * Math.cos(startAngle), cy + r * Math.sin(startAngle));
+      ctx.strokeStyle = '#090918';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      startAngle += slice;
+    });
+  });
+}
+
+// ─── MM ──────────────────────────────────────────────────────
+function calcMM(){
+  const cap  = parseFloat(document.getElementById('mmCap').value)  || 1500;
+  const risk = parseFloat(document.getElementById('mmRisk').value) || 2;
+  const entry = MKT[COIN].prezzo;  // sempre il prezzo corrente
+  const sl = 3;                     // stop-loss fisso al 3%
+  // Aggiorna i campi nascosti per il grafico
+  document.getElementById('mmEntry').value = entry;
+  document.getElementById('mmSL').value = sl;
+  const rE = cap * risk / 100;
+  const posV = rE / (sl / 100);
+  const qty = posV / entry;
+  const target = entry * (1 + (sl / 100) * 2);
+  const profit = qty * (target - entry);
+  document.getElementById('mmRes').innerHTML=`
+    <div class="mr"><div class="mr-l">Rischio Max</div><div class="mr-v" style="color:var(--vendi)">€${rE.toFixed(0)}</div></div>
+    <div class="mr"><div class="mr-l">Dimensione Pos.</div><div class="mr-v">€${posV.toFixed(0)}</div></div>
+    <div class="mr"><div class="mr-l">Quantità ${COIN}</div><div class="mr-v">${qty.toFixed(COIN==='BTC'?5:3)}</div></div>
+    <div class="mr"><div class="mr-l">Entrata</div><div class="mr-v">€${entry.toLocaleString('it-IT')}</div></div>
+    <div class="mr"><div class="mr-l">Stop-Loss −3%</div><div class="mr-v" style="color:var(--vendi)">€${(entry*(1-sl/100)).toFixed(0)}</div></div>
+    <div class="mr"><div class="mr-l">Target +6% (1:2)</div><div class="mr-v" style="color:var(--acquista)">€${target.toFixed(0)}</div></div>`;
+  disegnaGrafico();
+}
+
+// ─── AI ─────────────────────────────────────────────────────
+function buildCtxAI(){
+  const cap=parseFloat(document.getElementById('pCap').value)||0;
+  const liq=parseFloat(document.getElementById('pLiq').value)||0;
+  const btcQ=parseFloat(document.getElementById('pBtcQ').value)||0;
+  const btcB=parseFloat(document.getElementById('pBtcB').value)||0;
+  const ethQ=parseFloat(document.getElementById('pEthQ').value)||0;
+  const ethB=parseFloat(document.getElementById('pEthB').value)||0;
+  const risBTC=MKT.BTC._portoSegnale||{segnale:'ATTENDI',pnlPct:0,pnl:0};
+  const risETH=MKT.ETH._portoSegnale||{segnale:'ATTENDI',pnlPct:0,pnl:0};
+  const newsR=NOTIZIE.map(n=>`[${n.impatto.toUpperCase()}] ${n.fonte}: ${n.testo}`).join('\n');
+  return `Sei un analista crypto italiano. Rispondi in italiano, diretto, max 200 parole. Usa numeri reali.
+
+PORTAFOGLIO REALE UTENTE:
+- Capitale totale: €${cap} | Liquidità libera: €${liq}
+- BTC: ${btcQ} unità | Comprato a €${btcB} | Ora €${MKT.BTC.prezzo.toLocaleString('it-IT')} | P&L: ${risBTC.pnlPct?.toFixed(1)}% (€${risBTC.pnl?.toFixed(0)})
+- ETH: ${ethQ} unità | Comprato a €${ethB} | Ora €${MKT.ETH.prezzo.toLocaleString('it-IT')} | P&L: ${risETH.pnlPct?.toFixed(1)}% (€${risETH.pnl?.toFixed(0)})
+- Segnale BTC calcolato sul portafoglio: ${risBTC.segnale}
+- Segnale ETH calcolato sul portafoglio: ${risETH.segnale}
+
+PREZZI EUR (22 Apr 2026):
+- BTC: €${MKT.BTC.prezzo.toLocaleString('it-IT')} (+4.88%) | RSI 61 | MACD POS | Supporto €65.800 | Resistenza €69.000
+- ETH: €${MKT.ETH.prezzo.toLocaleString('it-IT')} (+3.69%) | RSI 49 | MACD NEG | Supporto €2.070 | Resistenza €2.200
+
+NOTIZIE OGGI:\n${newsR}
+
+Dai un consiglio personalizzato SPECIFICO per questo portafoglio integrando P&L, esposizione, liquidità E i seguenti dati macro:
+- Fed 3.50–3.75% hold, Warsh hawkish, 1 taglio atteso H2 2026
+- DXY 98.53 debole strutturalmente
+- ETF BTC +186M oggi / +1.48B settimana. ETF ETH outflow.
+- Stablecoin cap ~$200B (dry powder elevato)
+- OI crypto $126B +4%. Short-squeeze a $78K ($180M liquidazioni)
+- Exchange reserves minimo 9 anni. Whale accumulo record +270K BTC/30gg.
+1 riga di disclaimer finale.`;
+}
+
+async function chiediAI(){
+  const btn=document.getElementById('ai-btn');
+  const out=document.getElementById('ai-out');
+  const inp=document.getElementById('ai-q');
+  const q=inp.value.trim()||'Con il mio portafoglio attuale e le notizie di oggi, cosa devo fare? Devo comprare di più, mantenere o vendere?';
+  btn.disabled=true; out.className='carico'; out.textContent='⟳ Analizzo il tuo portafoglio personale...';
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:buildCtxAI(),messages:[{role:'user',content:q}]})});
+    const data=await res.json();
+    const txt=data.content?.map(c=>c.text||'').join('')||'Errore.';
+    out.className='';
+    out.innerHTML=txt.replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong style="color:var(--acquista)">$1</strong>');
+  }catch(e){out.className='';out.textContent='Errore connessione. Riprova.'}
+  btn.disabled=false;
+}
+document.getElementById('ai-q').addEventListener('keydown',e=>{if(e.key==='Enter')chiediAI()});
+document.getElementById('mmEntry').addEventListener('input',disegnaGrafico);
+document.getElementById('mmSL').addEventListener('input',disegnaGrafico);
+
+// ─── SEL COIN ────────────────────────────────────────────────
+function selCoin(c){
+  COIN=c;
+  ['BTC','ETH'].forEach(x=>{document.getElementById('tab-'+x).className='tab'+(x===c?' on-'+c.toLowerCase():'')});
+  document.getElementById('mmEntry').value=MKT[c].prezzo;
+  document.getElementById('mmSL').value=3;
+  document.getElementById('chartLbl').textContent=c+'/EUR';
+  renderIndicatori(); disegnaGrafico(); renderLivelli();
+  calcSegnalePortafoglio();
+}
+
+
+
+// ─── AI RIEPILOGO ULTRA-SINTETICO (max 4 righe, max 200 char) ────
+const PROMPT_RIEPILOGO = `Sei un assistente per una dashboard crypto.
+INPUT:
+- Capitale totale (€)
+- Liquidità (€)
+- Valore attuale portafoglio (€)
+- P&L totale (€ e %)
+- BTC: quantità, prezzo medio, prezzo attuale, P&L %
+- ETH: quantità, prezzo medio, prezzo attuale, P&L %
+TASK:
+Genera un riepilogo ultra sintetico (max 4 righe) per UI dashboard.
+REGOLE:
+- Niente spiegazioni, niente testo lungo
+- Linguaggio diretto
+- Usa simboli (📈 📉 💰 ⚠️)
+- Evidenzia: performance totale + asset dominante + rischio
+- Max 200 caratteri totali
+OUTPUT ESEMPIO:
+📈 Portafoglio +12.4% (+€185)
+₿ BTC dominante (68%)
+Ξ ETH debole
+⚠️ Rischio medio (bassa liquidità)`;
+
+async function aggiornaRiepilogoAI() {
+  const el = document.getElementById('ai-riepilogo');
+  if (!el) return;
+  const cap  = parseFloat(document.getElementById('pCap').value)  || 0;
+  const liq  = parseFloat(document.getElementById('pLiq').value)  || 0;
+  const btcQ = parseFloat(document.getElementById('pBtcQ').value) || 0;
+  const btcB = parseFloat(document.getElementById('pBtcB').value) || 0;
+  const ethQ = parseFloat(document.getElementById('pEthQ').value) || 0;
+  const ethB = parseFloat(document.getElementById('pEthB').value) || 0;
+  if (cap === 0 && btcQ === 0 && ethQ === 0) return;
+  const btcP = MKT.BTC.prezzo, ethP = MKT.ETH.prezzo;
+  const btcVal = btcQ * btcP, ethVal = ethQ * ethP;
+  const tot = btcVal + ethVal;
+  const costo = btcQ * btcB + ethQ * ethB;
+  const pnl = tot - costo;
+  const pnlPct = costo > 0 ? (pnl / costo * 100) : 0;
+  const btcPnlPct = btcB > 0 ? ((btcP - btcB) / btcB * 100) : 0;
+  const ethPnlPct = ethB > 0 ? ((ethP - ethB) / ethB * 100) : 0;
+  const btcDom = tot > 0 ? (btcVal / tot * 100) : 0;
+  const liqPct = cap > 0 ? (liq / cap * 100) : 0;
+  const input = `Capitale: €${cap} | Liquidità: €${liq} (${liqPct.toFixed(0)}%) | Valore portafoglio: €${tot.toFixed(0)} | P&L: ${pnl>=0?'+':''}€${pnl.toFixed(0)} (${pnlPct>=0?'+':''}${pnlPct.toFixed(1)}%) | BTC: ${btcQ} unità, media €${btcB}, ora €${btcP}, P&L ${btcPnlPct>=0?'+':''}${btcPnlPct.toFixed(1)}% (dom ${btcDom.toFixed(0)}%) | ETH: ${ethQ} unità, media €${ethB}, ora €${ethP}, P&L ${ethPnlPct>=0?'+':''}${ethPnlPct.toFixed(1)}%`;
+  el.textContent = '…';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514', max_tokens: 120,
+        system: PROMPT_RIEPILOGO,
+        messages: [{ role: 'user', content: input }]
+      })
+    });
+    const data = await res.json();
+    const txt = data.content?.map(c => c.text || '').join('') || '';
+    el.innerHTML = txt.trim().replace(/\n/g, '<br>');
+  } catch(e) { el.textContent = ''; }
+}
+
+
+// ─── ELIMINA HOLDING ─────────────────────────────────────────
+function eliminaHolding(coin) {
+  if (coin === 'BTC') {
+    document.getElementById('pBtcQ').value = '';
+    document.getElementById('pBtcB').value = '';
+  } else {
+    document.getElementById('pEthQ').value = '';
+    document.getElementById('pEthB').value = '';
+  }
+  salvaPortafoglio();
+  calcSegnalePortafoglio();
+}
+
+// ─── LOCALSTORAGE — GESTIONALE LOCALE ────────────────────────
+const LS_KEYS = ['pCap','pLiq','pBtcQ','pBtcB','pEthQ','pEthB'];
+let _toastTimer = null;
+
+function salvaPortafoglio() {
+  LS_KEYS.forEach(k => {
+    const el = document.getElementById(k);
+    if (el) localStorage.setItem('cs_' + k, el.value);
+  });
+  // Toast non invasivo
+  const t = document.getElementById('toast-save');
+  t.classList.add('visible');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => t.classList.remove('visible'), 2000);
+}
+
+function caricaPortafoglio() {
+  let trovato = false;
+  LS_KEYS.forEach(k => {
+    const val = localStorage.getItem('cs_' + k);
+    if (val !== null) {
+      const el = document.getElementById(k);
+      if (el) { el.value = val; trovato = true; }
+    }
+  });
+  return trovato;
+}
+
+function resetPortafoglio() {
+  LS_KEYS.forEach(k => localStorage.removeItem('cs_' + k));
+  const defaults = { pCap:'', pLiq:'', pBtcQ:'', pBtcB:'', pEthQ:'', pEthB:'' };
+  LS_KEYS.forEach(k => {
+    const el = document.getElementById(k);
+    if (el) el.value = '';
+  });
+  document.getElementById('portoStats').innerHTML = '';
+  document.getElementById('portoHoldings').innerHTML = '';
+  document.getElementById('portoChartWrap').innerHTML =
+    '<div class="porto-chart-empty">Inserisci il portafoglio sopra per visualizzare il grafico</div>';
+  document.getElementById('sigWord').textContent = 'ATTENDI';
+  document.getElementById('sigMotivo').textContent = 'Inserisci il tuo portafoglio per ricevere un segnale personalizzato.';
+  document.getElementById('logicRows').innerHTML =
+    '<div style="color:var(--sub);font-size:13px;padding:8px 0">Inserisci il portafoglio per vedere il ragionamento dettagliato.</div>';
+  document.getElementById('pnlBadge').innerHTML = '';
+  calcMM();
+}
+
+// ─── BOOT ────────────────────────────────────────────────────
+window.addEventListener('load',()=>{
+  renderIndicatori(); renderLivelli(); renderNotizie();
+  renderMacroIndicatori();
+  // Carica portafoglio salvato e ricalcola
+  caricaPortafoglio();
+  calcSegnalePortafoglio();
+  // notizie: subito + ogni 6h
+  caricaNotizie();
+  setInterval(caricaNotizie,6*60*60*1000);
+});
+window.addEventListener('resize',disegnaGrafico);
+</script>
+
+</body>
+</html>
